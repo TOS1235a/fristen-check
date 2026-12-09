@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fristen-Check</title>
+<style>
+/* Erinnerung an Prüfungsanmeldung und Rückmeldung: tickende Uhr, Apollo-Link, Bankdaten zum Kopieren, Kalender.
+   Keine externen Schriften, keine externen Skripte, keine Datenerhebung. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#111,#eef7f2);--soft:light-dark(#555,#a9c2b5);--em:#00a86b;--emd:light-dark(#00754a,#3fd59b);--pink:light-dark(#ffd6e0,#3a1f27);--card:light-dark(#fff,#0a2219);--line:light-dark(#e3e3e3,#1d4433);--hot:light-dark(#c2255c,#ff7aa8)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:0 max(4vw,16px)}
+h1,h2{line-height:1.05;margin:0;text-wrap:balance}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.top{background:var(--em);color:#fff;padding:22px 0 26px}
+.top h1{font-size:clamp(32px,8vw,44px);font-weight:800}
+.label{margin:14px 0 10px;font-size:17px;font-weight:600}
+.clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:460px}
+.clock div{background:#0b0b0b;border-radius:10px;padding:10px 4px 8px;text-align:center}
+.clock b{display:block;font-size:clamp(30px,10vw,48px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.clock span{display:block;font-size:13px;color:#b9e9d4;margin-top:4px}
+.due{margin:12px 0 0;font-size:15px}
+
+main{padding:24px 0 36px}
+.card{border:2px solid var(--ink);border-radius:14px;background:var(--card);padding:18px;margin-bottom:22px}
+.card h2{font-size:clamp(24px,6vw,30px);font-weight:800}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+.pill{background:var(--pink);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.live{display:block;font-weight:800;color:var(--emd);font-variant-numeric:tabular-nums;margin:0 0 14px}
+.live.hot{color:var(--hot)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;padding:10px 18px;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink);text-decoration:none;text-align:center}
+.btn.go{background:var(--ink);color:var(--bg);width:100%;font-size:18px}
+.btn.sm{min-height:44px;padding:6px 12px;font-size:14px}
+.btn:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.copied{background:var(--em)!important;color:#fff!important;border-color:var(--em)!important}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.btns .btn{flex:1 1 200px;font-size:15px}
+.remind{margin:18px 0 0;font-weight:600}
+.hint{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.rows{border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;color:var(--soft)}
+.row .val{font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+footer{padding:0 0 34px;font-size:14px;color:var(--soft)}
+footer p{margin:0 0 8px}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <h1>Deine Fristen</h1>
+  <p class="label" id="label">Nächste Frist</p>
+  <div class="clock">
+    <div><b id="cD">–</b><span>Tage</span></div>
+    <div><b id="cH">–</b><span>Std</span></div>
+    <div><b id="cM">–</b><span>Min</span></div>
+    <div><b id="cS">–</b><span>Sek</span></div>
+  </div>
+  <p class="due" id="due"></p>
+</div></header>
+
+<main><div class="wrap">
+
+  <article class="card">
+    <h2>Prüfungsanmeldung</h2>
+    <div class="pills"><span class="pill" id="pruefZeit"></span><span class="pill">dauert ca. 2 Minuten</span></div>
+    <span class="live" id="pruefLive"></span>
+    <a class="btn go" id="apollo" href="#" target="_blank" rel="noopener">Jetzt in Apollo anmelden</a>
+    <div id="pruefRemind"></div>
+  </article>
+
+  <article class="card">
+    <h2 id="rueckTitel">Rückmeldung</h2>
+    <div class="pills"><span class="pill" id="rueckZeit"></span><span class="pill">dauert ca. 3 Minuten</span></div>
+    <span class="live" id="rueckLive"></span>
+    <div class="rows" id="rows"></div>
+    <div id="rueckRemind"></div>
+  </article>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p>Studentisches Projekt, kein offizielles Angebot der H-BRS. Zeitraum, Beitrag und Bankverbindung laut <a id="quelle" href="#" target="_blank" rel="noopener">H-BRS-Seite zur Rückmeldung</a> (Stand 09.12.2026), deinen persönlichen Betrag zeigt Apollo.</p>
+  <p>Datenschutz: Diese Seite erhebt und speichert keine Daten, nutzt keine Cookies und lädt nichts von Drittanbietern. Gehostet bei GitHub Pages; GitHub verarbeitet beim Aufruf technisch bedingt deine IP-Adresse.</p>
+</div></footer>
+
+<script>
+{
+/* ===================== Hier anpassen (Datum als JJJJ-MM-TT) =====================
+   Prüfungsanmeldung: einfach neue Zeiträume unten anhängen, sobald sie in LEA stehen.
+   Die Seite nimmt automatisch den laufenden oder nächsten Zeitraum.
+   Rückmeldung: wird automatisch berechnet (Sommersemester 15.12.–15.01., Wintersemester 15.06.–15.07.).
+   Nur den Beitrag pro Semester ergänzen, sobald die H-BRS ihn veröffentlicht. */
+const CONFIG = {
+  pruefung: [
+    { start:'2027-01-11', ende:'2027-01-17' }
+  ],
+  beitrag: {
+    'Wintersemester 2026/27': '367,00 €',
+    'Sommersemester 2027': '383,00 €'
+  },
+  vorlaufTage: { pruef: 2, rueck: 3 },   // letzte Erinnerung so viele Tage vor Fristende
+  apollo: 'https://apollo.h-brs.de/qisserver/pages/cs/sys/portal/hisinoneStartPage.faces',
+  quelle: 'https://www.h-brs.de/de/node/74479',
+  empfaenger: 'Hochschule Bonn-Rhein-Sieg',
+  iban: 'DE69 3705 0299 0033 0007 05',
+  bic: 'COKSDE33'
+};
+/* =============================================================================== */
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const D=(y,m,d,h=0,mi=0,s=0)=>new Date(y,m-1,d,h,mi,s);
+const parse=(s,end)=>{const [y,m,d]=s.split('-').map(Number);return end?D(y,m,d,23,59,59):D(y,m,d)};
+const fmt=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const fmtS=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+const fmtW=d=>d.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now0=new Date();
+
+/* Prüfungsanmeldung: laufender oder nächster Zeitraum aus der Liste */
+const pruefPer=CONFIG.pruefung.map(p=>({s:parse(p.start),e:parse(p.ende,true)})).filter(p=>p.e>=now0).sort((a,b)=>a.e-b.e)[0];
+
+/* Rückmeldung: laufender oder nächster Zeitraum, automatisch berechnet */
+function rueckPeriods(){
+  const out=[],y=now0.getFullYear();
+  for(let j=y-1;j<=y+1;j++){
+    out.push({sem:`Sommersemester ${j+1}`,s:D(j,12,15),e:D(j+1,1,15,23,59,59)});
+    out.push({sem:`Wintersemester ${j}/${String(j+1).slice(2)}`,s:D(j,6,15),e:D(j,7,15,23,59,59)});
+  }
+  return out.filter(p=>p.e>=now0).sort((a,b)=>a.e-b.e)[0];
+}
+const rueckPer=rueckPeriods();
+
+const items=[];
+if(pruefPer)items.push({k:'pruef',titel:'Prüfungsanmeldung',...pruefPer});
+items.push({k:'rueck',titel:'Rückmeldung',...rueckPer});
+
+$('apollo').href=CONFIG.apollo;$('quelle').href=CONFIG.quelle;
+$('pruefZeit').textContent=pruefPer?`Zeitraum ${fmt(pruefPer.s)} – ${fmt(pruefPer.e)}`:'Nächster Zeitraum folgt';
+if(!pruefPer)$('pruefLive').textContent='Der neue Zeitraum wird hier eingetragen, sobald er feststeht.';
+$('rueckTitel').textContent=`Rückmeldung zum ${rueckPer.sem}`;
+$('rueckZeit').textContent=`Zeitraum ${fmt(rueckPer.s)} – ${fmt(rueckPer.e)}`;
+
+/* Bankdaten mit Kopieren-Knöpfen */
+const betrag=CONFIG.beitrag[rueckPer.sem];
+const bank=[
+  {l:'Empfänger',v:CONFIG.empfaenger,c:CONFIG.empfaenger},
+  {l:'IBAN',v:CONFIG.iban,c:CONFIG.iban.replace(/\s/g,'')},
+  {l:'BIC',v:CONFIG.bic,c:CONFIG.bic},
+  betrag?{l:'Betrag',v:betrag,c:betrag.replace(/\s*€/,'')}:{l:'Betrag',v:'steht in Apollo, sobald die Rückmeldung läuft',c:null},
+  {l:'Verwendungszweck (selbst eintragen)',v:'Matrikelnummer, Nachname, Vorname',c:null}
+];
+$('rows').innerHTML=bank.map((b,i)=>`<div class="row"><div><small>${esc(b.l)}</small><div class="val">${esc(b.v)}</div></div>${b.c?`<button class="btn sm" type="button" data-copy="${i}">Kopieren</button>`:''}</div>`).join('');
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}
+}
+$('rows').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const ok=await copyText(bank[b.dataset.copy].c),old=b.textContent;
+  b.textContent=ok?'Kopiert ✓':'Nicht möglich';b.classList.add('copied');
+  setTimeout(()=>{b.textContent=old;b.classList.remove('copied')},1500);
+});
+
+/* Uhr */
+const phase=(it,now)=>now<it.s?'vor':now<=it.e?'offen':'vorbei';
+function tick(){
+  const now=new Date();
+  const open=items.filter(i=>phase(i,now)==='offen').sort((a,b)=>a.e-b.e);
+  const next=items.filter(i=>phase(i,now)==='vor').sort((a,b)=>a.s-b.s);
+  const hero=open[0]||next[0];let t=0;
+  if(hero){
+    const isOpen=open[0]===hero,target=isOpen?hero.e:hero.s;
+    $('label').textContent=`${hero.titel} ${isOpen?'endet':'startet'} in`;
+    $('due').textContent=(isOpen?'Letzter Tag: ':'Start: ')+fmtW(target)+(isOpen&&hero.k==='rueck'?' (Geld muss da sein)':'');
+    t=Math.max(0,Math.floor((target-now)/1000));
+  }else{$('label').textContent='Gerade läuft keine Frist';$('due').textContent=''}
+  $('cD').textContent=Math.floor(t/86400);$('cH').textContent=pad(Math.floor(t%86400/3600));
+  $('cM').textContent=pad(Math.floor(t%3600/60));$('cS').textContent=pad(t%60);
+  for(const it of items){
+    const el=$(it.k+'Live'),ph=phase(it,now);
+    if(ph==='vorbei'){el.textContent='Zeitraum vorbei';el.className='live';continue}
+    const r=Math.max(0,Math.floor(((ph==='offen'?it.e:it.s)-now)/1000)),d=Math.floor(r/86400);
+    el.textContent=(ph==='offen'?'Noch ':'Startet in ')+`${d} ${d===1?'Tag':'Tage'} ${pad(Math.floor(r%86400/3600))}:${pad(Math.floor(r%3600/60))}:${pad(r%60)}`;
+    el.className='live'+(ph==='offen'&&d<7?' hot':'');
+  }
+}
+tick();setInterval(tick,1000);
+
+/* Kalender: zwei Erinnerungen pro Frist – zum Start und rechtzeitig vor dem Ende */
+const stamp=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+function reminders(it){
+  const nowR=new Date(),list=[];
+  const vor=CONFIG.vorlaufTage[it.k];
+  const start=D(it.s.getFullYear(),it.s.getMonth()+1,it.s.getDate(),10);
+  const late=D(it.e.getFullYear(),it.e.getMonth()+1,it.e.getDate()-vor,10);
+  const txt=it.k==='pruef'
+    ?{s:`Prüfungsanmeldung läuft: in Apollo anmelden (bis ${fmt(it.e)})`,l:`Letzte Chance: Prüfungen in Apollo anmelden (bis ${fmt(it.e)})`,d:`Apollo: ${CONFIG.apollo}`}
+    :{s:`Rückmeldung läuft: Semesterbeitrag überweisen (Eingang bis ${fmt(it.e)})`,l:`Letzte Chance: Semesterbeitrag überweisen, Überweisung braucht 1–2 Tage (Eingang bis ${fmt(it.e)})`,d:`Bankdaten: ${location.href}`};
+  if(start>nowR)list.push({id:'start',kurz:`Start (${fmtS(start)})`,a:start,title:txt.s,desc:txt.d});
+  if(late>nowR&&late>start)list.push({id:'ende',kurz:`Letzte Chance (${fmtS(late)})`,a:late,title:txt.l,desc:txt.d});
+  if(!list.length&&it.e>nowR){const a=new Date(nowR.getTime()+3600e3);list.push({id:'jetzt',kurz:'in 1 Stunde',a,title:txt.l,desc:txt.d})}
+  return list.map(r=>({...r,b:new Date(r.a.getTime()+15*60e3)}));
+}
+function gcal(r){return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(r.title)+'&dates='+stamp(r.a)+'/'+stamp(r.b)+'&ctz=Europe/Berlin&details='+encodeURIComponent(r.desc)}
+function ics(it,list){
+  const ev=list.map(r=>['BEGIN:VEVENT',`UID:${it.k}-${r.id}-${stamp(r.a)}@fristen-check`,`DTSTAMP:${stamp(new Date())}`,`DTSTART:${stamp(r.a)}`,`DTEND:${stamp(r.b)}`,
+    `SUMMARY:${r.title.replace(/[,;]/g,m=>'\\'+m)}`,`DESCRIPTION:${r.desc.replace(/[,;]/g,m=>'\\'+m)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${r.title.replace(/[,;]/g,m=>'\\'+m)}`,'TRIGGER:-PT30M','END:VALARM','END:VEVENT'].join('\r\n'));
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fristen-Check//DE',...ev,'END:VCALENDAR'].join('\r\n');
+}
+for(const it of items){
+  const list=reminders(it),box=$(it.k+'Remind');
+  if(!list.length){box.innerHTML='';continue}
+  box.innerHTML=`<p class="remind">Noch nicht? Dann lass dich erinnern:</p>
+    <p class="hint">${list.length===2?`iPhone/Outlook trägt zwei Termine ein (Start am ${fmtS(list[0].a)}, letzte Chance am ${fmtS(list[1].a)}), Google den Start am ${fmtS(list[0].a)}`:`Erinnerung am ${fmtS(list[0].a)}`}</p>
+    <div class="btns"><button class="btn" type="button" data-ics="${it.k}">Kalender (iPhone/Outlook)</button>
+    <a class="btn" href="${esc(gcal(list[0]))}" target="_blank" rel="noopener">Google Kalender</a></div>`;
+  box.querySelector('[data-ics]').addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([ics(it,list)],{type:'text/calendar;charset=utf-8'}));
+    const l=document.createElement('a');l.href=url;l.download=it.k==='pruef'?'Pruefungsanmeldung.ics':'Rueckmeldung.ics';document.body.appendChild(l);l.click();l.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  });
+}
+}
+</script>
+</body>
+</html>
