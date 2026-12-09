@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fristen-Check</title>
+<style>
+/* Erinnerung an Prüfungsanmeldung und Rückmeldung: tickende Uhr, Apollo-Link, Bankdaten zum Kopieren, Kalender.
+   Keine externen Schriften, keine externen Skripte, keine Datenerhebung. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#111,#eef7f2);--soft:light-dark(#555,#a9c2b5);--em:#00a86b;--emd:light-dark(#00754a,#3fd59b);--pink:light-dark(#ffd6e0,#3a1f27);--card:light-dark(#fff,#0a2219);--line:light-dark(#e3e3e3,#1d4433);--hot:light-dark(#c2255c,#ff7aa8)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:0 max(4vw,16px)}
+h1,h2{line-height:1.05;margin:0;text-wrap:balance}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.top{background:var(--em);color:#fff;padding:22px 0 26px}
+.top h1{font-size:clamp(32px,8vw,44px);font-weight:800}
+.label{margin:14px 0 10px;font-size:17px;font-weight:600}
+.clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:460px}
+.clock div{background:#0b0b0b;border-radius:10px;padding:10px 4px 8px;text-align:center}
+.clock b{display:block;font-size:clamp(30px,10vw,48px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.clock span{display:block;font-size:13px;color:#b9e9d4;margin-top:4px}
+.due{margin:12px 0 0;font-size:15px}
+
+main{padding:24px 0 36px}
+.card{border:2px solid var(--ink);border-radius:14px;background:var(--card);padding:18px;margin-bottom:22px}
+.card h2{font-size:clamp(24px,6vw,30px);font-weight:800}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+.pill{background:var(--pink);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.live{display:block;font-weight:800;color:var(--emd);font-variant-numeric:tabular-nums;margin:0 0 14px}
+.live.hot{color:var(--hot)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;padding:10px 18px;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink);text-decoration:none}
+.btn.go{background:var(--ink);color:var(--bg);width:100%;font-size:18px}
+.btn.sm{min-height:44px;padding:6px 12px;font-size:14px}
+.btn:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.copied{background:var(--em)!important;color:#fff!important;border-color:var(--em)!important}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.btns .btn{flex:1 1 200px;font-size:15px}
+.remind{margin:18px 0 0;font-weight:600}
+.rows{border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;color:var(--soft)}
+.row .val{font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+footer{padding:0 0 34px;font-size:14px;color:var(--soft)}
+footer p{margin:0 0 8px}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <h1>Deine Fristen</h1>
+  <p class="label" id="label">Nächste Frist</p>
+  <div class="clock">
+    <div><b id="cD">–</b><span>Tage</span></div>
+    <div><b id="cH">–</b><span>Std</span></div>
+    <div><b id="cM">–</b><span>Min</span></div>
+    <div><b id="cS">–</b><span>Sek</span></div>
+  </div>
+  <p class="due" id="due"></p>
+</div></header>
+
+<main><div class="wrap">
+
+  <article class="card">
+    <h2>Prüfungsanmeldung</h2>
+    <div class="pills"><span class="pill" id="pruefZeit"></span><span class="pill">dauert ca. 2 Minuten</span></div>
+    <span class="live" id="pruefLive"></span>
+    <a class="btn go" id="apollo" href="#" target="_blank" rel="noopener">Jetzt in Apollo anmelden</a>
+    <p class="remind">Noch nicht? Dann lass dich erinnern:</p>
+    <div class="btns">
+      <button class="btn" type="button" data-ics="pruef">Kalender (iPhone/Outlook)</button>
+      <a class="btn" id="gcal-pruef" href="#" target="_blank" rel="noopener">Google Kalender</a>
+    </div>
+  </article>
+
+  <article class="card">
+    <h2>Rückmeldung zum Sommersemester 2027</h2>
+    <div class="pills"><span class="pill" id="rueckZeit"></span><span class="pill">dauert ca. 3 Minuten</span></div>
+    <span class="live" id="rueckLive"></span>
+    <button class="btn go" type="button" id="copyAll" style="margin-bottom:10px">Alles kopieren</button>
+    <div class="rows" id="rows"></div>
+    <p class="remind">Noch nicht? Dann lass dich erinnern:</p>
+    <div class="btns">
+      <button class="btn" type="button" data-ics="rueck">Kalender (iPhone/Outlook)</button>
+      <a class="btn" id="gcal-rueck" href="#" target="_blank" rel="noopener">Google Kalender</a>
+    </div>
+  </article>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p>Studentisches Projekt, kein offizielles Angebot der H-BRS. Zeitraum, Beitrag und Bankverbindung laut <a id="quelle" href="#" target="_blank" rel="noopener">H-BRS-Seite zur Rückmeldung</a> (Stand 09.12.2026), deinen persönlichen Betrag zeigt Apollo.</p>
+  <p>Datenschutz: Diese Seite erhebt und speichert keine Daten, nutzt keine Cookies und lädt nichts von Drittanbietern. Gehostet bei GitHub Pages; GitHub verarbeitet beim Aufruf technisch bedingt deine IP-Adresse.</p>
+</div></footer>
+
+<script>
+{
+/* ===== Hier anpassen (Datum als JJJJ-MM-TT) ===== */
+const CONFIG = {
+  pruef: { titel:'Prüfungsanmeldung', start:'2027-01-11', ende:'2027-01-17' },
+  rueck: { titel:'Rückmeldung', start:'2026-12-15', ende:'2027-01-15' },
+  apollo: 'https://apollo.h-brs.de/qisserver/pages/cs/sys/portal/hisinoneStartPage.faces',
+  quelle: 'https://www.h-brs.de/de/node/74479',
+  bank: [
+    ['Empfänger','Hochschule Bonn-Rhein-Sieg'],
+    ['IBAN','DE69 3705 0299 0033 0007 05'],
+    ['BIC','COKSDE33'],
+    ['Betrag','383,00 €'],
+    ['Verwendungszweck','Matrikelnummer, Nachname, Vorname']
+  ]
+};
+/* ================================================= */
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=s=>s.split('-').map(Number);
+const fmt=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const fmtW=d=>d.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const items=['pruef','rueck'].map(k=>{const c=CONFIG[k],[a,b,d]=ymd(c.start),[e,f,g]=ymd(c.ende);
+  return {k,titel:c.titel,s:new Date(a,b-1,d,0,0,0),e:new Date(e,f-1,g,23,59,59)}});
+
+$('apollo').href=CONFIG.apollo;$('quelle').href=CONFIG.quelle;
+for(const it of items)$(it.k+'Zeit').textContent=`Zeitraum ${fmt(it.s)} – ${fmt(it.e)}`;
+
+/* Bankdaten: Verwendungszweck ist nur Vorlage, daher ohne Kopieren-Knopf; IBAN wird ohne Leerzeichen kopiert */
+$('rows').innerHTML=CONFIG.bank.map(([l,v],i)=>{
+  const tpl=l==='Verwendungszweck';
+  return `<div class="row"><div><small>${esc(l)}${tpl?' (selbst eintragen)':''}</small><div class="val">${esc(v)}</div></div>${tpl?'':`<button class="btn sm" type="button" data-copy="${i}">Kopieren</button>`}</div>`}).join('');
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}
+}
+$('rows').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const [l,v]=CONFIG.bank[b.dataset.copy];
+  const t=l==='IBAN'?v.replace(/\s/g,''):l==='Betrag'?v.replace(/\s*€/,''):v;
+  const ok=await copyText(t),old=b.textContent;
+  b.textContent=ok?'Kopiert ✓':'Nicht möglich';b.classList.add('copied');
+  setTimeout(()=>{b.textContent=old;b.classList.remove('copied')},1500);
+});
+
+$('copyAll').addEventListener('click',async e=>{
+  const b=e.currentTarget;
+  const t=CONFIG.bank.map(([l,v])=>`${l}: ${l==='Verwendungszweck'?v+' (selbst eintragen)':v}`).join('\n');
+  const ok=await copyText(t),old=b.textContent;
+  b.textContent=ok?'Kopiert ✓':'Nicht möglich';b.classList.add('copied');
+  setTimeout(()=>{b.textContent=old;b.classList.remove('copied')},1500);
+});
+
+/* Uhr */
+const phase=(it,now)=>now<it.s?'vor':now<=it.e?'offen':'vorbei';
+function tick(){
+  const now=new Date();
+  const open=items.filter(i=>phase(i,now)==='offen').sort((a,b)=>a.e-b.e);
+  const next=items.filter(i=>phase(i,now)==='vor').sort((a,b)=>a.s-b.s);
+  let hero=open[0]||next[0],target=null;
+  if(hero){
+    const isOpen=open[0]===hero;target=isOpen?hero.e:hero.s;
+    $('label').textContent=`${hero.titel} ${isOpen?'endet':'startet'} in`;
+    $('due').textContent=(isOpen?'Letzter Tag: ':'Start: ')+fmtW(target)+(isOpen&&hero.k==='rueck'?' (Geld muss da sein)':'');
+  }else{$('label').textContent='Gerade läuft keine Frist';$('due').textContent=''}
+  const t=hero?Math.max(0,Math.floor((target-now)/1000)):0;
+  $('cD').textContent=Math.floor(t/86400);$('cH').textContent=pad(Math.floor(t%86400/3600));
+  $('cM').textContent=pad(Math.floor(t%3600/60));$('cS').textContent=pad(t%60);
+  for(const it of items){
+    const el=$(it.k+'Live'),ph=phase(it,now);
+    if(ph==='vorbei'){el.textContent='Zeitraum vorbei';el.className='live';continue}
+    const r=Math.max(0,Math.floor(((ph==='offen'?it.e:it.s)-now)/1000)),d=Math.floor(r/86400);
+    el.textContent=(ph==='offen'?'Noch ':'Startet in ')+`${d} ${d===1?'Tag':'Tage'} ${pad(Math.floor(r%86400/3600))}:${pad(Math.floor(r%3600/60))}:${pad(r%60)}`;
+    el.className='live'+(ph==='offen'&&d<7?' hot':'');
+  }
+}
+tick();setInterval(tick,1000);
+
+/* Kalender-Erinnerung: 2 Tage vor Ende um 10 Uhr (oder in einer Stunde, falls das schon vorbei ist) */
+const stamp=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+function evt(k){
+  const it=items.find(i=>i.k===k);
+  let a=new Date(it.e.getFullYear(),it.e.getMonth(),it.e.getDate()-2,10,0,0);
+  if(a<it.s)a=new Date(it.s.getFullYear(),it.s.getMonth(),it.s.getDate(),10,0,0);
+  const now=new Date();if(a<now)a=new Date(now.getTime()+3600e3);
+  const b=new Date(a.getTime()+15*60e3);
+  const title=k==='pruef'?`Prüfungen in Apollo anmelden (bis ${fmt(it.e)})`:`Semesterbeitrag überweisen (Eingang bis ${fmt(it.e)})`;
+  const desc=k==='pruef'?`Apollo: ${CONFIG.apollo}`:`Bankdaten: ${location.href}`;
+  return {a,b,title,desc};
+}
+document.querySelectorAll('[data-ics]').forEach(btn=>btn.addEventListener('click',()=>{
+  const k=btn.dataset.ics,{a,b,title,desc}=evt(k);
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fristen-Check//DE','BEGIN:VEVENT',
+    `UID:${k}-${stamp(a)}@fristen-check`,`DTSTAMP:${stamp(new Date())}`,`DTSTART:${stamp(a)}`,`DTEND:${stamp(b)}`,
+    `SUMMARY:${title}`,`DESCRIPTION:${desc}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${title}`,'TRIGGER:-PT30M','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));
+  const l=document.createElement('a');l.href=url;l.download=k==='pruef'?'Pruefungsanmeldung.ics':'Rueckmeldung.ics';document.body.appendChild(l);l.click();l.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}));
+for(const k of ['pruef','rueck']){const {a,b,title,desc}=evt(k);
+  $('gcal-'+k).href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(title)+'&dates='+stamp(a)+'/'+stamp(b)+'&ctz=Europe/Berlin&details='+encodeURIComponent(desc)}
+}
+</script>
+</body>
+</html>
